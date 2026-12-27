@@ -35,5 +35,7 @@ jobs:
           path: |
             Backpack-Atelier-Resource-Pack.mcpack
             Backpack-Atelier-Resource-Pack.zip
+            Backpack-Atelier-Behavior-Pack.mcpack
+            Backpack-Atelier-v1.0.2.mcaddon
           if-no-files-found: error
           retention-days: 30
