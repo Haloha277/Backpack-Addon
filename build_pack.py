@@ -86,14 +86,15 @@ def main():
     ns=uuid.UUID("e11d83b7-2ad5-4d58-9e30-55adf6a50b5c")
     manifest={"format_version":2,"header":{"name":"Backpack Atelier",
       "description":"Original RGBA backpack pixel-art asset library. Resource pack only; no gameplay changes.",
-      "uuid":str(uuid.uuid5(ns,"backpack-atelier-rp")),"version":[1,0,0],
-      "min_engine_version":[1,26,0]},
+      "uuid":str(uuid.uuid5(ns,"backpack-atelier-rp")),"version":[1,0,1],
+      "min_engine_version":[1,26,30],
+      "pack_scope":"any"},
       "modules":[{"description":"Backpack Atelier visual resources","type":"resources",
-      "uuid":str(uuid.uuid5(ns,"backpack-atelier-resources")),"version":[1,0,0]}]}
+      "uuid":str(uuid.uuid5(ns,"backpack-atelier-resources")),"version":[1,0,1]}]}
     (PACK/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n",encoding="utf-8")
     rows="\n".join("| "+name+" | "+str(slots)+" | "+key+"_backpack.png |" for key,name,slots,*_ in TIERS)
     readme="""# Backpack Atelier
-Bedrock Edition · Resource Pack only · v1.0.0
+Bedrock Edition · Resource Pack only · v1.0.1
 
 This pack contains original transparent RGBA backpack pixel-art assets. It has
 NO Behavior Pack, scripts, custom item definitions, recipes, loot tables,
