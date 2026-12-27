@@ -61,11 +61,28 @@ def pack_icon(path):
     d.rectangle((121,163,134,172),fill=(255,225,159,255))
     im.save(path,"PNG",optimize=True)
 
+def write_item_atlas(path):
+    # Register backpack textures in Bedrock's item atlas for compatible item definitions.
+    texture_data = {}
+    for key, *_ in TIERS:
+        texture_data["backpack_" + key] = {
+            "textures": "textures/items/backpacks/" + key + "_backpack"
+        }
+    atlas = {
+        "resource_pack_name": "Backpack Atelier",
+        "texture_name": "atlas.items",
+        "texture_data": texture_data
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(atlas, indent=2) + "\\n", encoding="utf-8")
+
+
 def main():
     if PACK.exists(): shutil.rmtree(PACK)
     td=PACK/"textures"/"items"/"backpacks"; td.mkdir(parents=True)
     for tier in TIERS: backpack(td/(tier[0]+"_backpack.png"),tier)
     pack_icon(PACK/"pack_icon.png")
+    write_item_atlas(PACK/"textures"/"item_texture.json")
     ns=uuid.UUID("e11d83b7-2ad5-4d58-9e30-55adf6a50b5c")
     manifest={"format_version":2,"header":{"name":"Backpack Atelier",
       "description":"Original RGBA backpack pixel-art asset library. Resource pack only; no gameplay changes.",
@@ -125,13 +142,16 @@ The script creates both .mcpack and .zip files in the repository root.
         names=z.namelist(); m=json.loads(z.read("manifest.json"))
         assert m["modules"][0]["type"]=="resources"
         assert not any("behavior_pack" in n.lower() or "scripts/" in n.lower() for n in names)
+        atlas=json.loads(z.read("textures/item_texture.json"))
+        assert atlas["texture_name"]=="atlas.items"
+        assert len(atlas["texture_data"])==len(TIERS)
         imgs=[n for n in names if n.endswith("_backpack.png")]
         assert len(imgs)==len(TIERS)
         for n in imgs:
             with Image.open(z.open(n)) as im:
                 assert im.mode=="RGBA" and im.size==(64,64)
                 im.verify()
-    print("Built and validated 12 RGBA textures; resource module only.")
+    print("Built and validated 12 RGBA textures, item atlas, and resource module only.")
     print("Backpack-Atelier-Resource-Pack.mcpack")
     print("Backpack-Atelier-Resource-Pack.zip")
 
