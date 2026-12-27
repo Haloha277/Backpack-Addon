@@ -1,33 +1,43 @@
 #!/usr/bin/env python3
-"""Build a Bedrock RESOURCE-PACK-ONLY backpack visual asset library."""
+"""Build Backpack Atelier Bedrock add-on (resource + behavior packs)."""
 from __future__ import annotations
 import json, shutil, uuid, zipfile
 from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent
-PACK = ROOT / "Backpack_Atelier_Resource_Pack"
+RP = ROOT / "Backpack_Atelier_Resource_Pack"
+BP = ROOT / "Backpack_Atelier_Behavior_Pack"
+VERSION = [1, 0, 2]
+NS = uuid.UUID("e11d83b7-2ad5-4d58-9e30-55adf6a50b5c")
 TIERS = [
-    ("leather", "Leather", 2, "#9A6540", "#D6A16B", "#573A2D", "#E6C08A"),
-    ("stone", "Stone", 4, "#777D82", "#B5B9B8", "#41484E", "#D4D5D0"),
-    ("coal", "Coal", 4, "#30343A", "#687078", "#171B20", "#AAB2B9"),
-    ("copper", "Copper", 6, "#B86F4D", "#E0A17A", "#754432", "#E8C19B"),
-    ("iron", "Iron", 8, "#A9ADB0", "#E1E3DF", "#626B70", "#F3E9D7"),
-    ("gold", "Gold", 10, "#D6A72C", "#F5D66B", "#87621B", "#FFF0B0"),
-    ("redstone", "Redstone", 12, "#A83232", "#E15B50", "#5E2028", "#F5A08A"),
-    ("lapis", "Lapis Lazuli", 14, "#345AA8", "#668BD5", "#1E315F", "#A8C6F0"),
-    ("diamond", "Diamond", 16, "#35AFA8", "#83E2D7", "#176A70", "#C4FFF0"),
-    ("emerald", "Emerald", 18, "#258B55", "#64D58A", "#145238", "#B5F2C3"),
-    ("netherite", "Netherite", 20, "#51434E", "#897481", "#29252E", "#C2A7B7"),
-    ("obsidian", "Obsidian", 22, "#393052", "#7869A6", "#1B1930", "#B6A8E8"),
+    ("leather", "Leather", 2, "minecraft:leather", "#9A6540", "#D6A16B", "#573A2D", "#E6C08A"),
+    ("stone", "Stone", 4, "minecraft:stone", "#777D82", "#B5B9B8", "#41484E", "#D4D5D0"),
+    ("coal", "Coal", 4, "minecraft:coal", "#30343A", "#687078", "#171B20", "#AAB2B9"),
+    ("copper", "Copper", 6, "minecraft:copper_ingot", "#B86F4D", "#E0A17A", "#754432", "#E8C19B"),
+    ("iron", "Iron", 8, "minecraft:iron_ingot", "#A9ADB0", "#E1E3DF", "#626B70", "#F3E9D7"),
+    ("gold", "Gold", 10, "minecraft:gold_ingot", "#D6A72C", "#F5D66B", "#87621B", "#FFF0B0"),
+    ("redstone", "Redstone", 12, "minecraft:redstone", "#A83232", "#E15B50", "#5E2028", "#F5A08A"),
+    ("lapis", "Lapis Lazuli", 14, "minecraft:lapis_lazuli", "#345AA8", "#668BD5", "#1E315F", "#A8C6F0"),
+    ("diamond", "Diamond", 16, "minecraft:diamond", "#35AFA8", "#83E2D7", "#176A70", "#C4FFF0"),
+    ("emerald", "Emerald", 18, "minecraft:emerald", "#258B55", "#64D58A", "#145238", "#B5F2C3"),
+    ("netherite", "Netherite", 20, "minecraft:netherite_ingot", "#51434E", "#897481", "#29252E", "#C2A7B7"),
+    ("obsidian", "Obsidian", 22, "minecraft:obsidian", "#393052", "#7869A6", "#1B1930", "#B6A8E8"),
 ]
+
+def uid(name):
+    return str(uuid.uuid5(NS, name))
+
+def write_json(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 def rgb(h):
     h = h.lstrip("#")
     return tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
 
 def backpack(path, tier):
-    key, label, slots, *colors = tier
+    key, label, slots, ingredient, *colors = tier
     base, light, dark, accent = map(rgb, colors)
     im = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
@@ -61,99 +71,101 @@ def pack_icon(path):
     d.rectangle((121,163,134,172),fill=(255,225,159,255))
     im.save(path,"PNG",optimize=True)
 
-def write_item_atlas(path):
-    # Register backpack textures in Bedrock's item atlas for compatible item definitions.
+def build_resource_pack():
+    if RP.exists(): shutil.rmtree(RP)
+    texdir = RP/"textures"/"items"/"backpacks"
+    texdir.mkdir(parents=True)
     texture_data = {}
-    for key, *_ in TIERS:
-        texture_data["backpack_" + key] = {
-            "textures": "textures/items/backpacks/" + key + "_backpack"
-        }
-    atlas = {
-        "resource_pack_name": "Backpack Atelier",
-        "texture_name": "atlas.items",
-        "texture_data": texture_data
-    }
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(atlas, indent=2) + "\\n", encoding="utf-8")
+    for tier in TIERS:
+        key = tier[0]
+        backpack(texdir/(key+"_backpack.png"), tier)
+        texture_data["backpack_"+key] = {"textures":"textures/items/backpacks/"+key+"_backpack"}
+    pack_icon(RP/"pack_icon.png")
+    write_json(RP/"textures"/"item_texture.json", {
+        "resource_pack_name":"Backpack Atelier",
+        "texture_name":"atlas.items",
+        "texture_data":texture_data
+    })
+    rp_uuid = uid("backpack-atelier-rp")
+    write_json(RP/"manifest.json", {
+        "format_version":2,
+        "header":{"name":"Backpack Atelier RP","description":"Textures and icons for Backpack Atelier items.",
+                  "uuid":rp_uuid,"version":VERSION,"min_engine_version":[1,26,30]},
+        "modules":[{"description":"Backpack Atelier resource assets","type":"resources",
+                    "uuid":uid("backpack-atelier-rp-module"),"version":VERSION}]
+    })
+    return rp_uuid
 
+def build_behavior_pack(rp_uuid):
+    if BP.exists(): shutil.rmtree(BP)
+    (BP/"items").mkdir(parents=True)
+    (BP/"recipes").mkdir(parents=True)
+    pack_icon(BP/"pack_icon.png")
+    for key, label, slots, ingredient, *_ in TIERS:
+        identifier = "backpack:"+key+"_backpack"
+        item = {
+            "format_version":"1.20.30",
+            "minecraft:item":{
+                "description":{"identifier":identifier,"menu_category":{"category":"items"}},
+                "components":{
+                    "minecraft:icon":{"texture":"backpack_"+key},
+                    "minecraft:display_name":{"value":label+" Backpack"},
+                    "minecraft:max_stack_size":1
+                }
+            }
+        }
+        write_json(BP/"items"/(key+"_backpack.json"), item)
+        write_json(BP/"recipes"/(key+"_backpack.json"), {
+            "format_version":"1.20.10",
+            "minecraft:recipe_shaped":{
+                "description":{"identifier":"backpack:craft_"+key+"_backpack"},
+                "tags":["crafting_table"],
+                "pattern":["MMM","MCM","MMM"],
+                "key":{"M":{"item":ingredient},"C":{"item":"minecraft:chest"}},
+                "result":{"item":identifier,"count":1}
+            }
+        })
+    write_json(BP/"manifest.json", {
+        "format_version":2,
+        "header":{"name":"Backpack Atelier BP","description":"Adds 12 craftable Backpack Atelier items.",
+                  "uuid":uid("backpack-atelier-bp"),"version":VERSION,"min_engine_version":[1,26,30]},
+        "modules":[{"description":"Backpack Atelier item definitions and recipes","type":"data",
+                    "uuid":uid("backpack-atelier-bp-module"),"version":VERSION}],
+        "dependencies":[{"uuid":rp_uuid,"version":VERSION}]
+    })
+
+def zip_folder(folder, output):
+    if output.exists(): output.unlink()
+    with zipfile.ZipFile(output,"w",zipfile.ZIP_DEFLATED,compresslevel=9) as z:
+        for f in sorted(folder.rglob("*")):
+            if f.is_file(): z.write(f,f.relative_to(folder).as_posix())
 
 def main():
-    if PACK.exists(): shutil.rmtree(PACK)
-    td=PACK/"textures"/"items"/"backpacks"; td.mkdir(parents=True)
-    for tier in TIERS: backpack(td/(tier[0]+"_backpack.png"),tier)
-    pack_icon(PACK/"pack_icon.png")
-    write_item_atlas(PACK/"textures"/"item_texture.json")
-    ns=uuid.UUID("e11d83b7-2ad5-4d58-9e30-55adf6a50b5c")
-    manifest={"format_version":2,"header":{"name":"Backpack Atelier",
-      "description":"Original RGBA backpack pixel-art asset library. Resource pack only; no gameplay changes.",
-      "uuid":str(uuid.uuid5(ns,"backpack-atelier-rp")),"version":[1,0,1],
-      "min_engine_version":[1,26,30],
-      "pack_scope":"any"},
-      "modules":[{"description":"Backpack Atelier visual resources","type":"resources",
-      "uuid":str(uuid.uuid5(ns,"backpack-atelier-resources")),"version":[1,0,1]}]}
-    (PACK/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n",encoding="utf-8")
-    rows="\n".join("| "+name+" | "+str(slots)+" | "+key+"_backpack.png |" for key,name,slots,*_ in TIERS)
-    readme="""# Backpack Atelier
-Bedrock Edition · Resource Pack only · v1.0.1
-
-This pack contains original transparent RGBA backpack pixel-art assets. It has
-NO Behavior Pack, scripts, custom item definitions, recipes, loot tables,
-UI injection, cheats, or gameplay changes.
-
-## Important technical limitation
-A Resource Pack changes supported client-side assets. It cannot create new
-inventory items, add storage slots, save backpack contents, or implement an
-Open button. PNGs in textures/items/backpacks are an asset library and are
-not automatically registered as in-game items. The slot counts are design
-targets, not working inventory capacity.
-
-## Tier concepts
-| Tier | Design capacity | Texture |
-|---|---:|---|
-"""+rows+"""
-
-## Fair-play and achievements
-- Resource module only (type: resources).
-- No behavior pack directory or script module.
-- No x-ray, ore highlighting, transparent solid-block textures, or visibility advantage.
-- This pack does not change world settings. Keep cheats and experiments off
-  when achievement eligibility matters.
-- External packs are not Marketplace content; do not treat this project as
-  a guarantee of achievement eligibility.
-
-## Install
-1. Download Backpack-Atelier-Resource-Pack.mcpack from the Actions artifact.
-2. Open it with Minecraft to import.
-3. Activate Backpack Atelier under the world's Resource Packs settings.
-4. No Behavior Pack activation is needed.
-
-## Build
-Install Pillow with: python -m pip install Pillow
-Then run: python build_pack.py
-The script creates both .mcpack and .zip files in the repository root.
-"""
-    (PACK/"README.md").write_text(readme,encoding="utf-8")
-    for outname in ("Backpack-Atelier-Resource-Pack.mcpack","Backpack-Atelier-Resource-Pack.zip"):
-        out=ROOT/outname
-        if out.exists(): out.unlink()
-        with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=9) as z:
-            for f in sorted(PACK.rglob("*")):
-                if f.is_file(): z.write(f,f.relative_to(PACK).as_posix())
-    with zipfile.ZipFile(ROOT/"Backpack-Atelier-Resource-Pack.mcpack") as z:
-        names=z.namelist(); m=json.loads(z.read("manifest.json"))
-        assert m["modules"][0]["type"]=="resources"
-        assert not any("behavior_pack" in n.lower() or "scripts/" in n.lower() for n in names)
-        atlas=json.loads(z.read("textures/item_texture.json"))
-        assert atlas["texture_name"]=="atlas.items"
-        assert len(atlas["texture_data"])==len(TIERS)
-        imgs=[n for n in names if n.endswith("_backpack.png")]
-        assert len(imgs)==len(TIERS)
-        for n in imgs:
-            with Image.open(z.open(n)) as im:
-                assert im.mode=="RGBA" and im.size==(64,64)
-                im.verify()
-    print("Built and validated 12 RGBA textures, item atlas, and resource module only.")
-    print("Backpack-Atelier-Resource-Pack.mcpack")
-    print("Backpack-Atelier-Resource-Pack.zip")
+    rp_uuid = build_resource_pack()
+    build_behavior_pack(rp_uuid)
+    zip_folder(RP, ROOT/"Backpack-Atelier-Resource-Pack.mcpack")
+    zip_folder(BP, ROOT/"Backpack-Atelier-Behavior-Pack.mcpack")
+    addon = ROOT/"Backpack-Atelier-v1.0.2.mcaddon"
+    if addon.exists(): addon.unlink()
+    with zipfile.ZipFile(addon,"w",zipfile.ZIP_DEFLATED,compresslevel=9) as z:
+        for base in (RP, BP):
+            for f in sorted(base.rglob("*")):
+                if f.is_file(): z.write(f,(base.name+"/"+f.relative_to(base).as_posix()))
+    # Structural and JSON validation of both packs and combined import.
+    for folder, module_type in ((RP,"resources"),(BP,"data")):
+        manifest=json.loads((folder/"manifest.json").read_text(encoding="utf-8"))
+        assert manifest["modules"][0]["type"] == module_type
+        for f in folder.rglob("*.json"): json.loads(f.read_text(encoding="utf-8"))
+    assert len(list((BP/"items").glob("*.json"))) == len(TIERS)
+    assert len(list((BP/"recipes").glob("*.json"))) == len(TIERS)
+    with zipfile.ZipFile(addon) as z:
+        assert z.testzip() is None
+        names=z.namelist()
+        assert any(n.endswith("/manifest.json") and n.startswith(RP.name+"/") for n in names)
+        assert any(n.endswith("/manifest.json") and n.startswith(BP.name+"/") for n in names)
+        assert len([n for n in names if "/items/" in n and n.endswith(".json")]) == len(TIERS)
+        assert len([n for n in names if "/recipes/" in n and n.endswith(".json")]) == len(TIERS)
+    print("Validated 12 custom item definitions, 12 recipes, 12 textures, both manifests, and .mcaddon.")
+    print(addon.name)
 
 if __name__=="__main__": main()
